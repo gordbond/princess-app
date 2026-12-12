@@ -156,13 +156,17 @@ describe('the snow globe', () => {
     for (const storm of [0, 0.5, 1]) {
       const rand = mulberry32(4);
       const flakes = makeGlobeSnow(150, rand);
+      // Count the flakes that are ever out of place and assert once (hundreds of thousands of separate checks are slow).
+      let outside = 0;
+      let belowGround = 0;
       for (let i = 0; i < 1500; i += 1) {
         stepGlobe(flakes, 1 / 30, i / 30, storm, rand);
         for (const f of flakes) {
-          expect(insideGlobe(f.x, f.y, 0), `storm ${storm} step ${i}`).toBe(true);
-          expect(f.y).toBeLessThan(GROUND_Y + 1);
+          if (!insideGlobe(f.x, f.y, 0)) outside += 1;
+          if (f.y >= GROUND_Y + 1) belowGround += 1;
         }
       }
+      expect({ storm, outside, belowGround }).toEqual({ storm, outside: 0, belowGround: 0 });
     }
     expect(GLOBE_R).toBeGreaterThan(20);
   });

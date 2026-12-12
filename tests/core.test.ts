@@ -74,15 +74,12 @@ describe('snow, stars and aurora', () => {
 
   it('keeps every flake on the stage while it falls, wraps, and drifts', () => {
     const flakes = makeSnow(60, 90, 195, 3);
+    let outOfBounds = 0;
     for (let i = 0; i < 2000; i += 1) {
       stepSnow(flakes, 1 / 30, 90, 195, i / 30);
-      for (const f of flakes) {
-        expect(f.x).toBeGreaterThanOrEqual(0);
-        expect(f.x).toBeLessThan(90);
-        expect(f.y).toBeGreaterThanOrEqual(0);
-        expect(f.y).toBeLessThan(195);
-      }
+      for (const f of flakes) if (f.x < 0 || f.x >= 90 || f.y < 0 || f.y >= 195) outOfBounds += 1;
     }
+    expect(outOfBounds).toBe(0);
   });
 
   it('puts stars in the sky only, and moves the aurora in whole, blocky steps', () => {
