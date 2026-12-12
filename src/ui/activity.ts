@@ -23,6 +23,7 @@ export function mountActivity(id: ScreenId): Mount {
     host.append(scene);
     const stage = createStage(scene);
     const snow = new Snowfall(35, 21);
+    app.audio.stopMusic();
 
     const picture = spriteEl(iconCanvas(look.icon, look.colour, COLOR.snow), 5);
     picture.classList.add('centered');

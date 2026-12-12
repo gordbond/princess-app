@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, normalizeSettings, type Settings } from '../core/settings';
+import { AudioEngine } from '../platform/audio';
 import { loadSettings, saveSettings } from '../platform/store';
 import { watchForUpdate } from '../platform/update';
 import { mountActivity } from './activity';
@@ -26,6 +27,19 @@ export async function startApp(root: HTMLElement): Promise<void> {
     // Storage may be blocked (a private window). The toy still works with the defaults.
   }
 
+  const audio = new AudioEngine();
+  audio.setSettings(settings);
+  // iOS starts audio only from a tap, so the first tap anywhere unlocks it, and later taps wake it if it was put to sleep.
+  const wake = (): void => {
+    audio.unlock();
+  };
+  document.addEventListener('click', wake, true);
+  document.addEventListener('touchend', wake, true);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) audio.ensureRunning();
+  });
+
+  let saveQueue: Promise<void> = Promise.resolve();
   let current: Screen | null = null;
   let updateReady = false;
   watchForUpdate(() => {
@@ -33,6 +47,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
 
   const app: App = {
+    audio,
     go(id) {
       // A new version waits until she is back at the hall, then the page reloads onto it.
       if (id === 'hall' && updateReady) {
@@ -44,10 +59,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
       current = MOUNTS[id](root, app);
     },
     settings: () => settings,
-    async save(next) {
+    save(next) {
+      // The new settings count straight away, so two quick changes build on each other,
+      // and the writes to storage are queued so they land in order.
       const clean = normalizeSettings(next);
-      await saveSettings(clean);
       settings = clean;
+      audio.setSettings(clean);
+      const write = saveQueue.then(() => saveSettings(clean));
+      saveQueue = write.catch(() => undefined);
+      return write;
     },
   };
   app.go('title');

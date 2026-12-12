@@ -32,8 +32,14 @@ export const mountTitle: Mount = (host, app) => {
   const label = el('span', undefined, 'GO');
   fontCells(label, 8);
   go.append(spriteEl(iconCanvas('play', COLOR.ink), 2), label);
-  go.addEventListener('click', () => app.go('hall'));
+  go.addEventListener('click', () => {
+    app.audio.unlock();
+    app.go('hall');
+  });
   stage.el.append(go);
+
+  // The song is wanted now and starts on the first tap anywhere (iOS needs a tap before any sound).
+  app.audio.playMusic('music.title');
 
   const stop = runLoop((t, dt) => {
     snow.update(dt, t);

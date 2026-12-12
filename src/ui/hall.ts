@@ -31,6 +31,7 @@ export const mountHall: Mount = (host, app) => {
   host.append(scene);
   const stage = createStage(scene);
   const snow = new Snowfall(30, 8);
+  app.audio.playMusic('music.title');
   const timers: number[] = [];
 
   const bubble = el('div', 'bubble');
@@ -58,6 +59,8 @@ export const mountHall: Mount = (host, app) => {
     fontCells(label, 4);
     button.append(frame, picture, label);
     button.addEventListener('click', () => {
+      app.audio.play('sfx.door');
+      app.audio.duckMusic(0.7);
       drawDoor(frame, door.colour, true);
       timers.push(window.setTimeout(() => app.go(door.id), OPEN_MS));
     });

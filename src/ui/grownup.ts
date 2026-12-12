@@ -3,12 +3,16 @@
 import { sanitizeName, NAME_MAX } from '../core/settings';
 import { APP_VERSION } from '../version';
 import { renderCapabilityApp } from '../capability/ui';
+import { MUSIC_KEYS } from '../core/music';
+import { SFX_KEYS } from '../core/sfx';
 import { el } from './dom';
-import type { Mount } from './screens';
+import type { Settings } from '../core/settings';
+import type { App, Mount } from './screens';
 
 export const mountGrownup: Mount = (host, app) => {
   const page = el('div', 'plain');
   host.append(page);
+  app.audio.stopMusic();
   page.append(el('h1', undefined, 'Grown-ups'), el('p', 'sub', `Ice Castle v${APP_VERSION}`));
 
   const label = el('label', 'field');
@@ -41,7 +45,7 @@ export const mountGrownup: Mount = (host, app) => {
   const back = el('button', 'big alt', 'Back to the castle');
   back.type = 'button';
   back.addEventListener('click', () => app.go('title'));
-  page.append(label, save, note, check, back);
+  page.append(label, save, note, soundSettings(app), soundTest(app), check, back);
   return { destroy: () => page.remove() };
 };
 
@@ -56,3 +60,65 @@ export const mountCheck: Mount = (host, app) => {
   renderCapabilityApp(body);
   return { destroy: () => page.remove() };
 };
+
+function soundSettings(app: App): HTMLElement {
+  const box = el('section', 'card');
+  box.append(el('h2', undefined, 'Sound'));
+  const volumeLabel = el('label', 'field');
+  const volumeText = el('span', undefined, `Volume ${Math.round(app.settings().volume * 100)}`);
+  const volume = el('input');
+  volume.type = 'range';
+  volume.min = '0';
+  volume.max = '100';
+  volume.step = '5';
+  volume.value = String(Math.round(app.settings().volume * 100));
+  volumeLabel.append(volumeText, volume);
+  const persist = (patch: Partial<Settings>): void => {
+    app.save({ ...app.settings(), ...patch }).catch(() => undefined);
+  };
+  // The sound follows the slider while it moves, and is saved (with a chime to judge it by) when it is let go.
+  volume.addEventListener('input', () => {
+    volumeText.textContent = `Volume ${volume.value}`;
+    app.audio.setSettings({ volume: Number(volume.value) / 100, musicOn: app.settings().musicOn });
+  });
+  volume.addEventListener('change', () => {
+    persist({ volume: Number(volume.value) / 100 });
+    app.audio.play('sfx.twinkle');
+  });
+  const musicLabel = el('label', 'field');
+  const music = el('input');
+  music.type = 'checkbox';
+  music.checked = app.settings().musicOn;
+  music.addEventListener('change', () => persist({ musicOn: music.checked }));
+  musicLabel.append(music, el('span', undefined, ' Music on'));
+  box.append(volumeLabel, musicLabel);
+  return box;
+}
+
+/** Every sound by name, so each one can be played and judged on the device. */
+function soundTest(app: App): HTMLElement {
+  const box = el('section', 'card');
+  box.append(el('h2', undefined, 'Sound test'));
+  const status = el('p', 'sub', 'Tap a name to hear it. Tap a music name again to stop it.');
+  box.append(status);
+  for (const key of SFX_KEYS) {
+    const button = el('button', 'big alt', key);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      app.audio.play(key);
+      status.textContent = `Audio: ${app.audio.state}`;
+    });
+    box.append(button);
+  }
+  for (const key of MUSIC_KEYS) {
+    const button = el('button', 'big alt', key);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      if (app.audio.musicKey === key) app.audio.stopMusic();
+      else app.audio.playMusic(key);
+      status.textContent = `Audio: ${app.audio.state}${app.settings().musicOn ? '' : ' (music is switched off)'}`;
+    });
+    box.append(button);
+  }
+  return box;
+}
