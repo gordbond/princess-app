@@ -6,6 +6,12 @@ import { MUSIC, type MusicKey } from '../core/music.ts';
 import { SFX, type SfxKey } from '../core/sfx.ts';
 import { scheduleVoices, type Stoppable } from './synth.ts';
 
+export interface VoicePlayback {
+  /** Resolves when the voice and its echo have finished (or after stop()). */
+  ended: Promise<void>;
+  stop(): void;
+}
+
 type SessionType = 'auto' | 'play-and-record';
 interface SessionNavigator extends Navigator {
   audioSession?: { type: string };
@@ -89,6 +95,58 @@ export class AudioEngine {
     if (!ctx || !this.master) return;
     if (ctx.state !== 'running') void ctx.resume();
     scheduleVoices(ctx, this.master, SFX[key], ctx.currentTime + 0.02);
+  }
+
+  /** Turns a recording into sound the engine can play. Rejects if the device cannot read the format. */
+  async decode(blob: Blob): Promise<AudioBuffer> {
+    if (!this.ctx) throw new Error('Audio is not unlocked yet');
+    return this.ctx.decodeAudioData(await blob.arrayBuffer());
+  }
+
+  /** Plays a recorded voice with a sparkly echo, and a twinkle at each time in `sparkles` (seconds from the start). */
+  playVoice(buffer: AudioBuffer, sparkles: number[]): VoicePlayback {
+    const ctx = this.ctx;
+    const master = this.master;
+    if (!ctx || !master) return { ended: Promise.resolve(), stop: () => undefined };
+    if (ctx.state !== 'running') void ctx.resume();
+    const at = ctx.currentTime + 0.05;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const dry = ctx.createGain();
+    dry.gain.value = 0.9;
+    // The echo: a short delay that feeds back on itself, softened so each repeat is duller and quieter.
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = 0.22;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.38;
+    const soften = ctx.createBiquadFilter();
+    soften.type = 'lowpass';
+    soften.frequency.value = 4000;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.5;
+    source.connect(dry).connect(master);
+    source.connect(delay);
+    delay.connect(soften).connect(feedback).connect(delay);
+    soften.connect(wet).connect(master);
+    source.start(at);
+    const glitter = SFX['sfx.twinkle'].map((v) => ({ ...v, gain: v.gain * 0.55 }));
+    const stops: Stoppable[] = [source];
+    for (const t of sparkles) stops.push(...scheduleVoices(ctx, master, glitter, at + t));
+    let finish: () => void = () => undefined;
+    const ended = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const tail = window.setTimeout(finish, (buffer.duration + 1.1) * 1000 + 100);
+    return {
+      ended,
+      stop: () => {
+        window.clearTimeout(tail);
+        for (const s of stops) s.stop();
+        dry.disconnect();
+        wet.disconnect();
+        finish();
+      },
+    };
   }
 
   /** Starts a looping song. Playing the song that is already playing carries on without a restart. */

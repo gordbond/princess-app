@@ -6,6 +6,7 @@ import { watchForUpdate } from '../platform/update';
 import { mountActivity } from './activity';
 import { mountCheck, mountGrownup } from './grownup';
 import { mountHall } from './hall';
+import { mountSing } from './sing';
 import { mountSnow } from './snow';
 import { mountTitle } from './title';
 import type { App, Mount, Screen, ScreenId } from './screens';
@@ -14,7 +15,7 @@ const MOUNTS: Record<ScreenId, Mount> = {
   title: mountTitle,
   hall: mountHall,
   dance: mountActivity('dance'),
-  sing: mountActivity('sing'),
+  sing: mountSing,
   snow: mountSnow,
   snap: mountActivity('snap'),
   grownup: mountGrownup,

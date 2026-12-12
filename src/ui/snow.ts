@@ -6,6 +6,7 @@ import { mulberry32 } from '../core/particles';
 import { litBlocks, METER_BLOCKS, MicLevel, ShakeMeter, Storm, WindGate } from '../core/storm';
 import { openLevelMeter, type LevelMeter } from '../platform/mic';
 import { requestMotion, watchMotion } from '../platform/motion';
+import { createAskBubble } from './ask';
 import { blit, fill, fillCircle, iconCanvas, spriteCanvas, spriteEl } from './draw';
 import { el, fontCells, place } from './dom';
 import { runLoop } from './loop';
@@ -81,11 +82,7 @@ export const mountSnow: Mount = (host, app) => {
   blowCard.append(rec);
 
   // Shown when the mic or motion is refused: a picture of a grown-up and a lock, never a word.
-  const ask = el('div', 'bubble ask');
-  place(ask, 26, 4, 38, 22);
-  ask.append(spriteEl(iconCanvas('grownup', COLOR.violet), 1.5), spriteEl(iconCanvas('lock', COLOR.violet), 1.5));
-  ask.hidden = true;
-  stage.el.append(ask);
+  const ask = createAskBubble(stage.el);
 
   const back = el('button', 'back tap');
   back.type = 'button';

@@ -232,3 +232,80 @@ canvas.sprite {
 .bubble.ask[hidden] {
   display: none;
 }
+
+/* Royal Concert */
+.sing-word {
+  color: #ff9fd0;
+  white-space: nowrap;
+  text-shadow: calc(var(--k) * 1) calc(var(--k) * 1) 0 #7054c4;
+  pointer-events: none;
+}
+
+.mic-btn,
+.keep-btn,
+.browse-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --n: calc(var(--k) * 2);
+  clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n));
+}
+
+.mic-btn {
+  background: #ff9fd0 !important;
+}
+
+.mic-btn.on {
+  background: #ff6fb5 !important;
+  animation: pulse 0.8s steps(2) infinite;
+}
+
+.mic-btn.on .rec {
+  display: block;
+  top: calc(var(--k) * 4);
+  right: calc(var(--k) * 4);
+}
+
+.keep-btn {
+  background: #f4f8ff !important;
+  animation: pulse 1s steps(2) infinite;
+}
+
+.browse-btn {
+  background: #bde8ff !important;
+}
+
+.browse-btn.play {
+  background: #ff9fd0 !important;
+}
+
+.browse-btn.play.on {
+  filter: brightness(1.2);
+}
+
+.browse-btn:disabled {
+  opacity: 0.35;
+}
+
+.heart-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--k) * 2);
+  background: #f4f8ff;
+  color: #181540;
+  --n: calc(var(--k) * 2);
+  clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n));
+  pointer-events: none;
+}
+
+.keep-btn[hidden],
+.browse-btn[hidden] {
+  display: none;
+}
+
+@keyframes pulse {
+  50% {
+    filter: brightness(1.25);
+  }
+}

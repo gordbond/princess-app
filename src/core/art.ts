@@ -189,6 +189,18 @@ const ICON_ROWS = {
     '...X.X...',
     '...X.X...',
   ],
+  heart: [
+    '..XXX.XXX..',
+    '.XXXXXXXXX.',
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    '.XXXXXXXXX.',
+    '..XXXXXXX..',
+    '...XXXXX...',
+    '....XXX....',
+    '.....X.....',
+  ],
   play: [
     'X.....',
     'XX....',
