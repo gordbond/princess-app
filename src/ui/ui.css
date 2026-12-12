@@ -178,3 +178,57 @@ canvas.sprite {
   color: #f4f8ff;
   font: 16px monospace;
 }
+
+/* Make It Snow cards */
+.card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--k) * 3);
+  color: #181540 !important;
+  --n: calc(var(--k) * 2);
+  clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n));
+}
+
+.card-btn.blow {
+  background: #bde8ff !important;
+}
+
+.card-btn.shake {
+  background: #ff9fd0 !important;
+}
+
+.card-btn.on {
+  filter: brightness(1.18) saturate(1.2);
+}
+
+.rec {
+  display: none;
+  position: absolute;
+  top: calc(var(--k) * 4);
+  right: calc(var(--k) * 4);
+  width: calc(var(--k) * 3);
+  height: calc(var(--k) * 3);
+  background: #e5577a;
+  animation: blink 1s steps(2) infinite;
+}
+
+.card-btn.on .rec {
+  display: block;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.bubble.ask {
+  display: flex;
+  gap: calc(var(--k) * 3);
+}
+
+.bubble.ask[hidden] {
+  display: none;
+}

@@ -34,6 +34,11 @@ export class AudioEngine {
     return this.ctx ? this.ctx.state : 'locked';
   }
 
+  /** The live audio context, once a tap has unlocked it. */
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
   get musicKey(): MusicKey | null {
     return this.playing?.key ?? null;
   }

@@ -32,7 +32,7 @@ describe('the artwork', () => {
   });
 
   it('has every icon, each with something drawn', () => {
-    expect(ICON_NAMES.sort()).toEqual(['back', 'camera', 'flake', 'lock', 'mic', 'note', 'play']);
+    expect(ICON_NAMES.sort()).toEqual(['back', 'camera', 'flake', 'grownup', 'lock', 'mic', 'note', 'play', 'shake', 'wind']);
     for (const name of ICON_NAMES) {
       const s = icon(name, '#ffffff', '#000000');
       expect(s.cells.some((c) => c !== null), name).toBe(true);

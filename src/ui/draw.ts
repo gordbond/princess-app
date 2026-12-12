@@ -62,3 +62,13 @@ export function drawDoor(canvas: HTMLCanvasElement, colour: string, open: boolea
     fill(g, open ? '#fff3c4' : COLOR.panel, 2 + inset, 2 + y, innerW - 2 * inset, 1);
   }
 }
+
+/** A filled circle in whole cells, row by row, so its edge is blocky like the rest of the art. */
+export function fillCircle(g: CanvasRenderingContext2D, colour: string, cx: number, cy: number, r: number, yMin = -Infinity, yMax = Infinity): void {
+  g.fillStyle = colour;
+  for (let y = Math.max(Math.ceil(cy - r), yMin); y <= Math.min(Math.floor(cy + r), yMax); y += 1) {
+    const dy = y + 0.5 - cy;
+    const half = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
+    g.fillRect(cx - half, y, half * 2, 1);
+  }
+}
