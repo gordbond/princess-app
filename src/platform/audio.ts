@@ -124,7 +124,27 @@ export class AudioEngine {
 
   stopMusic(): void {
     this.wanted = null;
-    this.cutMusic();
+    this.cutMusic(true);
+  }
+
+  /**
+   * Silences everything the moment the app is hidden (Home, lock, another app). The silent media loop that
+   * keeps sound working with the ringer off also tells iOS that audio is playing, so without this the music
+   * would carry on, and the notes already scheduled for the rest of the loop would still sound. The song that
+   * was playing is remembered, and comes back on the next tap.
+   */
+  pause(): void {
+    this.cutMusic(true);
+    this.media?.pause();
+    this.setSession('auto');
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+  }
+
+  /** Called when the app is visible again. iOS may need a tap before sound can restart; the next tap does it. */
+  resume(): void {
+    if (!this.ctx) return;
+    this.ensureRunning();
+    if (this.wanted && !this.playing) this.playMusic(this.wanted);
   }
 
   /** Lowers the music for a moment so a sound effect can be heard over it. */
@@ -137,17 +157,25 @@ export class AudioEngine {
     gain.gain.setTargetAtTime(1, ctx.currentTime + seconds, 0.25);
   }
 
-  private cutMusic(): void {
+  /** Ends the song. A short fade by default; `now` cuts it at once (used when the app is hidden, where timers may not run). */
+  private cutMusic(now = false): void {
     const p = this.playing;
     const ctx = this.ctx;
     if (!p || !ctx) return;
     this.playing = null;
     window.clearTimeout(p.timer);
-    p.gain.gain.cancelScheduledValues(ctx.currentTime);
-    p.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
-    window.setTimeout(() => {
+    const finish = (): void => {
       for (const loop of p.loops) for (const s of loop) s.stop();
       p.gain.disconnect();
-    }, 400);
+    };
+    if (now) {
+      p.gain.gain.cancelScheduledValues(ctx.currentTime);
+      p.gain.gain.value = 0;
+      finish();
+      return;
+    }
+    p.gain.gain.cancelScheduledValues(ctx.currentTime);
+    p.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    window.setTimeout(finish, 400);
   }
 }

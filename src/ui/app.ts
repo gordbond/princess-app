@@ -38,11 +38,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
   document.addEventListener('click', wake, true);
   document.addEventListener('touchend', wake, true);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
-    audio.ensureRunning();
+    if (document.hidden) {
+      audio.pause();
+      return;
+    }
+    audio.resume();
     // Coming back to the app is when a phone that was left open can find a newer version.
     void checkForUpdate();
   });
+
+  // Leaving the app (Home, lock, closing) must silence it. pagehide covers the cases where visibilitychange does not fire.
+  window.addEventListener('pagehide', () => audio.pause());
 
   let saveQueue: Promise<void> = Promise.resolve();
   let current: Screen | null = null;
