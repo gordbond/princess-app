@@ -4,33 +4,42 @@
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /** Decibels above the room's quiet level where the snow starts, and where it is at full storm. */
-export const QUIET_DB = 4;
-export const LOUD_DB = 30;
+export const QUIET_DB = 2;
+export const LOUD_DB = 18;
+/** The storm grows faster than the decibels at first, so a gentle blow already shows clearly. */
+const RESPONSE_CURVE = 0.7;
 /** While the app's own wind sound plays, the mic hears it, so the bar is raised by this much. */
-export const SELF_PENALTY_DB = 8;
+export const SELF_PENALTY_DB = 12;
+/** The mic level is the loudest of the last few readings, because breath on a mic is gusty. */
+const RECENT_READINGS = 5;
 /** The mic is very quiet with its processing off (the room reads about 0.0001), so the quiet level never goes below this. */
 export const BASELINE_FLOOR = 0.0005;
 
 export function intensityFromDb(db: number): number {
-  return clamp01((db - QUIET_DB) / (LOUD_DB - QUIET_DB));
+  return clamp01((db - QUIET_DB) / (LOUD_DB - QUIET_DB)) ** RESPONSE_CURVE;
 }
 
 /**
  * Turns mic loudness (RMS, 0 to 1) into a storm from 0 to 1, measured against the
  * room's own quiet level instead of fixed numbers, because the level on a phone is
- * tiny and varies from room to room. The quiet level drops fast and creeps up slowly,
- * and never follows a burst of noise such as blowing.
+ * tiny and varies from room to room. The quiet level drops fast and only follows the
+ * room's own slow changes (within 3 dB), so a gentle blow that lasts a few seconds is
+ * never absorbed into it.
  */
 export class MicLevel {
   private baseline: number | null = null;
+  private recent: number[] = [];
 
   /** `selfPlaying` is true while this app is playing its own sound that the mic can hear. */
   update(rms: number, selfPlaying = false): number {
-    const level = Number.isFinite(rms) ? Math.max(0, rms) : 0;
+    const reading = Number.isFinite(rms) ? Math.max(0, rms) : 0;
+    this.recent.push(reading);
+    if (this.recent.length > RECENT_READINGS) this.recent.shift();
+    const level = Math.max(...this.recent);
     if (this.baseline === null) this.baseline = Math.max(level, BASELINE_FLOOR);
     const db = 20 * Math.log10(Math.max(level, BASELINE_FLOOR * 0.1) / this.baseline);
     if (level < this.baseline) this.baseline += (level - this.baseline) * 0.15;
-    else if (db < 12) this.baseline += (level - this.baseline) * 0.01;
+    else if (db < 3) this.baseline += (level - this.baseline) * 0.01;
     this.baseline = Math.max(this.baseline, BASELINE_FLOOR);
     return intensityFromDb(db - (selfPlaying ? SELF_PENALTY_DB : 0));
   }

@@ -37,14 +37,14 @@ export function makeGlobeSnow(count: number, rand: () => number): GlobeFlake[] {
 
 /** How many flakes are drifting: a few when calm, many in a storm. */
 export function activeFlakes(storm: number, total: number): number {
-  return Math.min(total, 30 + Math.round(Math.min(1, Math.max(0, storm)) * 120));
+  return Math.min(total, 30 + Math.round(Math.min(1, Math.max(0, storm)) * 230));
 }
 
 /** Moves every flake. A flake that leaves the glass or lands on the ground starts again near the top. */
 export function stepGlobe(flakes: GlobeFlake[], dt: number, t: number, storm: number, rand: () => number): void {
   for (const f of flakes) {
-    f.x += (Math.sin(t * 1.3 + f.phase) * 2 + storm * Math.cos(t * 3 + f.phase) * 28) * dt;
-    f.y += (f.fall * (1 - storm * 0.9) + storm * Math.sin(t * 2.7 + f.phase * 2) * 22) * dt;
+    f.x += (Math.sin(t * 1.3 + f.phase) * 2 + storm * Math.cos(t * 3 + f.phase) * 45) * dt;
+    f.y += (f.fall * (1 - storm * 0.9) + storm * Math.sin(t * 2.7 + f.phase * 2) * 36) * dt;
     if (!insideGlobe(f.x, f.y) || f.y >= GROUND_Y) {
       const p = spawn(rand);
       f.x = p.x;

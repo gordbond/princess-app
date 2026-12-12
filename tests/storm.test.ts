@@ -39,8 +39,25 @@ describe('MicLevel (blowing)', () => {
   it('follows a room that slowly gets louder', () => {
     const mic = new MicLevel();
     feed(mic, 0.001, 60);
-    for (let i = 0; i < 600; i += 1) mic.update(0.001 * 1.003 ** i, false);
-    expect(mic.update(0.001 * 1.003 ** 600, false)).toBeLessThan(0.3);
+    for (let i = 0; i < 600; i += 1) mic.update(0.001 * 1.001 ** i, false);
+    expect(mic.update(0.001 * 1.001 ** 600, false)).toBeLessThan(0.3);
+  });
+
+  it('shows a clear storm for a gentle blow, and keeps showing it for as long as it lasts', () => {
+    const mic = new MicLevel();
+    feed(mic, 0.0006, 90);
+    const early = feed(mic, 0.004, 10);
+    const late = feed(mic, 0.004, 300);
+    expect(early).toBeGreaterThan(0.6);
+    expect(late).toBeGreaterThan(0.6);
+  });
+
+  it('uses the loudest of the last few readings, so gusty breath does not flicker', () => {
+    const mic = new MicLevel();
+    feed(mic, 0.0006, 90);
+    const readings = [0.01, 0.0006, 0.01, 0.0006, 0.01, 0.0006, 0.0006].map((r) => mic.update(r));
+    expect(readings[4]).toBeGreaterThan(0.8);
+    expect(readings[5]).toBeGreaterThan(0.8);
   });
 
   it('copes with bad numbers and silence', () => {
@@ -155,7 +172,7 @@ describe('the snow globe', () => {
   it('keeps every flake inside the glass and above the ground, calm or in a storm', () => {
     for (const storm of [0, 0.5, 1]) {
       const rand = mulberry32(4);
-      const flakes = makeGlobeSnow(150, rand);
+      const flakes = makeGlobeSnow(260, rand);
       // Count the flakes that are ever out of place and assert once (hundreds of thousands of separate checks are slow).
       let outside = 0;
       let belowGround = 0;
@@ -173,8 +190,8 @@ describe('the snow globe', () => {
 
   it('shows more flakes in a bigger storm', () => {
     expect(activeFlakes(0, 150)).toBe(30);
-    expect(activeFlakes(1, 150)).toBe(150);
-    expect(activeFlakes(0.5, 150)).toBeGreaterThan(activeFlakes(0.1, 150));
+    expect(activeFlakes(1, 260)).toBe(260);
+    expect(activeFlakes(0.5, 260)).toBeGreaterThan(activeFlakes(0.1, 260));
     expect(activeFlakes(1, 100)).toBe(100);
   });
 

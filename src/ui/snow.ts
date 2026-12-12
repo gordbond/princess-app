@@ -52,7 +52,7 @@ export const mountSnow: Mount = (host, app) => {
   app.audio.stopMusic();
 
   const rand = mulberry32(31);
-  const flakes = makeGlobeSnow(150, rand);
+  const flakes = makeGlobeSnow(260, rand);
   const storm = new Storm();
   const shake = new ShakeMeter();
   let mic = new MicLevel();
