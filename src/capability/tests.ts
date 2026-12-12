@@ -33,6 +33,16 @@ export function collectEnv(): Record<string, unknown> {
   };
 }
 
+// --- audio session (iOS 16.4+; absent on the iPhone 6s) -----------------------
+
+/** Sets the page's audio session type when the browser has the API. It is page-wide and stays set until changed. */
+function setAudioSession(type: 'auto' | 'playback' | 'play-and-record'): string | undefined {
+  const nav = navigator as IosNavigator;
+  if (!nav.audioSession) return undefined;
+  nav.audioSession.type = type;
+  return nav.audioSession.type;
+}
+
 // --- sound helpers ---------------------------------------------------------
 
 /** A short magical bell arpeggio (C6 E6 G6 C7): a taste of the real sound design. Returns its length in seconds. */
@@ -89,11 +99,7 @@ async function ringerTest(ctx: RunContext, withTrick: boolean): Promise<TestOutc
   let url: string | undefined;
   try {
     if (withTrick) {
-      const nav = navigator as IosNavigator;
-      if (nav.audioSession) {
-        nav.audioSession.type = 'playback';
-        detail.audioSessionType = nav.audioSession.type;
-      }
+      detail.audioSessionType = setAudioSession('playback');
       url = URL.createObjectURL(new Blob([silentWav(1) as BlobPart], { type: 'audio/wav' }));
       media = new Audio(url);
       media.loop = true;
@@ -115,6 +121,8 @@ async function ringerTest(ctx: RunContext, withTrick: boolean): Promise<TestOutc
     detail.error = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
     return { status: 'fail', detail };
   } finally {
+    // The session type is page-wide: leaving it on 'playback' makes the mic refuse to open later.
+    setAudioSession('auto');
     media?.pause();
     if (url) URL.revokeObjectURL(url);
     void audioCtx.close();
@@ -295,7 +303,7 @@ export const capabilityTests: CapabilityTest[] = [
     title: '8. Microphone',
     hint: 'Allow the mic. Say "la la la" for two seconds. It then closes and reopens so we can see whether the pop-up repeats.',
     async run(ctx) {
-      const detail: Record<string, unknown> = {};
+      const detail: Record<string, unknown> = { audioSessionType: setAudioSession('play-and-record') };
       const first = await timedOpen(MIC_CONSTRAINTS);
       detail.firstOpenMs = first.ms;
       const track = first.stream.getAudioTracks()[0];
@@ -312,6 +320,7 @@ export const capabilityTests: CapabilityTest[] = [
       const second = await timedOpen(MIC_CONSTRAINTS);
       detail.secondOpenMs = second.ms;
       stopStream(second.stream);
+      setAudioSession('auto');
       detail.promptAgain = await ctx.ask('The mic was closed and opened a second time. Did a permission pop-up appear that time?', ['Yes, pop-up', 'No pop-up']);
       return { status: Number(detail.peakLevel) > 0.01 ? 'pass' : 'warn', detail };
     },
@@ -319,9 +328,9 @@ export const capabilityTests: CapabilityTest[] = [
   {
     id: 'mic-feedback',
     title: '9. Does the mic hear the speaker?',
-    hint: 'Used by BLOW. Stay quiet. It listens for 1.5 s, then plays a wind-like hiss for 2 s while listening, and compares. Volume at the level you would use.',
-    async run() {
-      const detail: Record<string, unknown> = {};
+    hint: 'Used by BLOW. Stay quiet. It listens for 1.5 s, then plays a wind-like hiss for 2 s while listening, and compares. Volume at the level you would use. Then say whether you heard the hiss (try it once with the ringer ON and once OFF).',
+    async run(ctx) {
+      const detail: Record<string, unknown> = { audioSessionType: setAudioSession('play-and-record') };
       const { stream } = await timedOpen(MIC_CONSTRAINTS);
       const audioCtx = new AudioContext();
       await audioCtx.resume();
@@ -333,6 +342,9 @@ export const capabilityTests: CapabilityTest[] = [
       stopWind();
       stopStream(stream);
       await audioCtx.close();
+      setAudioSession('auto');
+      const label = await ctx.ask('Which is true? (Sound while the mic was open.)', Object.keys(RINGER_OPTIONS));
+      detail.hissAnswer = RINGER_OPTIONS[label];
       detail.quietLevel = round(quiet, 4);
       detail.withHissLevel = round(loud, 4);
       detail.hissOverQuietDb = round(dbRatio(loud, quiet));
