@@ -10,6 +10,8 @@ export interface Screen {
 export interface App {
   go(id: ScreenId): void;
   audio: AudioEngine;
+  /** Looks for a newer version now. Resolves true when one has arrived (the page then reloads onto it). */
+  checkUpdate(): Promise<boolean>;
   settings(): Settings;
   save(next: Settings): Promise<void>;
 }

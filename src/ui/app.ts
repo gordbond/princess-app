@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, normalizeSettings, type Settings } from '../core/settings';
 import { AudioEngine } from '../platform/audio';
+import { checkForUpdate } from '../capability/swState';
 import { loadSettings, saveSettings } from '../platform/store';
 import { watchForUpdate } from '../platform/update';
 import { mountActivity } from './activity';
@@ -37,14 +38,20 @@ export async function startApp(root: HTMLElement): Promise<void> {
   document.addEventListener('click', wake, true);
   document.addEventListener('touchend', wake, true);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) audio.ensureRunning();
+    if (document.hidden) return;
+    audio.ensureRunning();
+    // Coming back to the app is when a phone that was left open can find a newer version.
+    void checkForUpdate();
   });
 
   let saveQueue: Promise<void> = Promise.resolve();
   let current: Screen | null = null;
   let updateReady = false;
+  let currentId: ScreenId = 'title';
   watchForUpdate(() => {
-    updateReady = true;
+    // Still on the first screen: nothing to interrupt, so switch to the new version now.
+    if (currentId === 'title') window.location.reload();
+    else updateReady = true;
   });
 
   const app: App = {
@@ -57,7 +64,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
       }
       current?.destroy();
       root.replaceChildren();
+      currentId = id;
       current = MOUNTS[id](root, app);
+    },
+    async checkUpdate() {
+      await checkForUpdate();
+      // A new worker installs and takes over in the background; give it a few seconds.
+      for (let i = 0; i < 25 && !updateReady; i += 1) await new Promise((r) => setTimeout(r, 200));
+      if (updateReady) window.location.reload();
+      return updateReady;
     },
     settings: () => settings,
     save(next) {

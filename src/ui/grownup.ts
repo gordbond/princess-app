@@ -13,7 +13,36 @@ export const mountGrownup: Mount = (host, app) => {
   const page = el('div', 'plain');
   host.append(page);
   app.audio.stopMusic();
-  page.append(el('h1', undefined, 'Grown-ups'), el('p', 'sub', `Ice Castle v${APP_VERSION}`));
+  const versionLine = el('p', 'sub', `Ice Castle v${APP_VERSION}`);
+  page.append(el('h1', undefined, 'Grown-ups'), versionLine);
+  // The build is the name of the offline copy this page is running from (it changes with every deploy).
+  if ('caches' in window) {
+    caches.keys().then(
+      (keys) => {
+        const build = keys.find((k) => k.startsWith('princess-app-'));
+        if (build) versionLine.textContent = `Ice Castle v${APP_VERSION} (build ${build.slice('princess-app-'.length)})`;
+      },
+      () => undefined,
+    );
+  }
+  const update = el('button', 'big alt', 'Check for update');
+  update.type = 'button';
+  const updateNote = el('p', 'sub');
+  update.addEventListener('click', () => {
+    update.disabled = true;
+    updateNote.textContent = 'Looking for a newer version...';
+    app.checkUpdate().then(
+      (found) => {
+        updateNote.textContent = found ? 'Updating...' : 'This is the newest version. (A just-published version can take up to 10 minutes to reach the phone.)';
+        update.disabled = false;
+      },
+      () => {
+        updateNote.textContent = 'Could not check.';
+        update.disabled = false;
+      },
+    );
+  });
+  page.append(update, updateNote);
 
   const label = el('label', 'field');
   label.append(el('span', undefined, "Princess's name (shown on the first screen)"));

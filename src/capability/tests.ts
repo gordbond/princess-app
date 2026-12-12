@@ -1,6 +1,7 @@
 // The device check: each test answers one question from PLAN.md's risk list on the
 // real device. Every test starts synchronously inside the tap on its Run button,
 // because iOS only allows audio, camera, mic and motion permission from a tap.
+import { MicLevel } from '../core/storm';
 import { dbRatio, frameStats, meanAbsDiff, motionPeak, ringerVerdict, rms, silentWav } from '../core/measure';
 import type { RingerAnswer } from '../core/measure';
 import { deleteDb, getValue, openDb, putValue } from './idb';
@@ -356,8 +357,72 @@ export const capabilityTests: CapabilityTest[] = [
     },
   },
   {
+    id: 'blow',
+    title: '10. Blowing on the mic (tunes the snow)',
+    hint: 'Hold the phone like she would. After a 3 second countdown, follow the words on the card: quiet, a gentle blow, a hard blow, talking, quiet. This records only how loud it is, nothing else.',
+    async run(ctx) {
+      const detail: Record<string, unknown> = { audioSessionType: setAudioSession('play-and-record') };
+      const { stream } = await timedOpen(MIC_CONSTRAINTS);
+      const audioCtx = new AudioContext();
+      await audioCtx.resume();
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      audioCtx.createMediaStreamSource(stream).connect(analyser);
+      const buffer = new Float32Array(analyser.fftSize);
+      const say = (text: string): void => {
+        const line = document.createElement('p');
+        line.className = 'instruction';
+        line.textContent = text;
+        ctx.preview.replaceChildren(line);
+      };
+      for (const n of [3, 2, 1]) {
+        say(`Get ready... ${n}`);
+        await sleep(1000);
+      }
+      const phases = [
+        { name: 'quiet', ms: 2000, text: 'Stay quiet' },
+        { name: 'gentle', ms: 3000, text: 'Blow GENTLY on the bottom of the phone' },
+        { name: 'hard', ms: 3000, text: 'Blow HARD' },
+        { name: 'talk', ms: 3000, text: 'Say "la la la" in a normal voice' },
+        { name: 'quiet2', ms: 1500, text: 'Stay quiet' },
+      ];
+      const mic = new MicLevel();
+      for (const phase of phases) {
+        say(phase.text);
+        const levels: number[] = [];
+        const storms: number[] = [];
+        const end = performance.now() + phase.ms;
+        while (performance.now() < end) {
+          await sleep(33);
+          analyser.getFloatTimeDomainData(buffer);
+          const level = rms(buffer);
+          levels.push(level);
+          storms.push(mic.update(level));
+        }
+        const sorted = [...levels].sort((a, b) => a - b);
+        const quiet = detail.quiet as { p90: number } | undefined;
+        const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
+        detail[phase.name] = {
+          mean: round(mean(levels), 5),
+          p90: round(p90, 5),
+          peak: round(sorted[sorted.length - 1] ?? 0, 5),
+          dbOverQuiet: quiet ? round(dbRatio(p90, Math.max(quiet.p90, 0.0005))) : 0,
+          stormMean: round(mean(storms), 2),
+          stormMax: round(Math.max(...storms), 2),
+        };
+      }
+      stopStream(stream);
+      await audioCtx.close();
+      setAudioSession('auto');
+      ctx.preview.replaceChildren();
+      const gentle = detail.gentle as { stormMean: number };
+      detail.note = 'stormMean is how much snow the app would make (0 to 1). Gentle should be well above 0.4, quiet near 0.';
+      return { status: gentle.stormMean >= 0.4 ? 'pass' : 'warn', detail };
+    },
+  },
+  {
     id: 'motion',
-    title: '10. Shake sensor',
+    title: '11. Shake sensor',
     hint: 'Used by SHAKE. Allow motion if asked, then shake the device for 4 seconds.',
     async run() {
       const detail: Record<string, unknown> = {};
@@ -384,7 +449,7 @@ export const capabilityTests: CapabilityTest[] = [
   },
   {
     id: 'fps',
-    title: '11. Animation speed',
+    title: '12. Animation speed',
     hint: 'Draws 100 moving sprites and 150 snow dots for 3 seconds and measures the frame rate. Needs 55 or more.',
     run(ctx) {
       const canvas = document.createElement('canvas');
