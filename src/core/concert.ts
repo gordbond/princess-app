@@ -31,14 +31,57 @@ export function sparkleTimes(windows: number[], windowSeconds = 0.1): number[] {
   return times;
 }
 
-/** The height of each ice crystal in a cluster, in cells. They grow with how loud she sings, and shimmer a little. */
+/** The height of each ice crystal in a cluster, in cells. They grow a lot with how loud she sings, and shimmer. */
 export function crystalHeights(level: number, t: number, count: number): number[] {
   const loud = Math.min(1, Math.max(0, level));
   return Array.from({ length: count }, (_, i) => {
     const base = 6 + (i % 3) * 2;
-    const reach = 8 + ((i * 5) % 4) * 3;
-    return Math.round(base + loud * reach + Math.sin(t * 5 + i * 1.7) * loud * 1.5);
+    const reach = 14 + ((i * 5) % 4) * 5;
+    return Math.round(base + loud * reach + Math.sin(t * 7 + i * 1.7) * loud * 2.5);
   });
+}
+
+/**
+ * How much to raise a recording so it plays at a comfortable loudness. The mic is recorded raw (its
+ * automatic gain is off so the voice can be measured), which is very quiet, so playback levels it:
+ * towards a steady loudness, but never so far that the loudest moment would clip, and never above 60 times.
+ */
+export function playbackGain(samples: Float32Array): number {
+  let peak = 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const v = Math.abs(samples[i] as number);
+    if (v > peak) peak = v;
+    sum += v * v;
+  }
+  const rms = samples.length > 0 ? Math.sqrt(sum / samples.length) : 0;
+  if (peak < 1e-4 || rms < 1e-5) return 1;
+  return Math.min(60, Math.max(1, Math.min(0.85 / peak, 0.2 / rms)));
+}
+
+export interface AuroraColours {
+  a: string;
+  b: string;
+}
+
+const AURORA_PALETTES: AuroraColours[] = [
+  { a: '#4b9494', b: '#9a6797' }, // cool teal and mauve: low notes
+  { a: '#6ec3f0', b: '#b39df0' },
+  { a: '#6ff2d6', b: '#ff9fd0' },
+  { a: '#ff9fd0', b: '#ffd36a' },
+  { a: '#ffd36a', b: '#6ff2d6' }, // warm gold and mint: high notes
+];
+
+/**
+ * The aurora's two ribbon colours. The pitch picks the colours, and the louder she sings the faster
+ * they cycle through the rest of the rainbow, so a big voice makes the sky change colour.
+ */
+export function auroraColours(pitch: number, level: number, t: number): AuroraColours {
+  const n = AURORA_PALETTES.length;
+  const clean = (v: number, fallback: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback);
+  const base = Math.min(n - 1, Math.floor(clean(pitch, 0.5) * n));
+  const spin = Math.floor(Math.max(0, Number.isFinite(t) ? t : 0) * clean(level, 0) * 3);
+  return AURORA_PALETTES[(base + spin) % n] as AuroraColours;
 }
 
 export const METER_SEGMENTS = 8;
@@ -46,4 +89,15 @@ export const METER_SEGMENTS = 8;
 /** How many of the 8 level segments are lit, from the bottom. */
 export function litSegments(level: number): number {
   return Math.round(Math.min(1, Math.max(0, level)) * METER_SEGMENTS);
+}
+
+/** Blends two #rrggbb colours: 0 gives the first, 1 the second. */
+export function mixHex(from: string, to: string, k: number): string {
+  const t = Number.isFinite(k) ? Math.min(1, Math.max(0, k)) : 0;
+  const part = (hex: string, i: number): number => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  const channel = (i: number): string =>
+    Math.round(part(from, i) + (part(to, i) - part(from, i)) * t)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(0)}${channel(1)}${channel(2)}`;
 }

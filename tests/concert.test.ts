@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crystalHeights, energyWindows, litSegments, sparkleTimes } from '../src/core/concert';
+import { auroraColours, crystalHeights, energyWindows, litSegments, mixHex, playbackGain, sparkleTimes } from '../src/core/concert';
 import { estimatePitch, pitchPosition } from '../src/core/pitch';
 import { hasRoom, isLongEnough, MAX_SONG_MS, MAX_SONGS, MIN_SONG_MS, nameWithSuffix, stepIndex, timestampName } from '../src/core/songs';
 
@@ -76,7 +76,7 @@ describe('looks', () => {
     loud.forEach((h, i) => expect(h).toBeGreaterThan(quiet[i] as number));
     for (const h of [...quiet, ...crystalHeights(5, 3, 6), ...crystalHeights(-1, 1, 6)]) {
       expect(h).toBeGreaterThanOrEqual(5);
-      expect(h).toBeLessThanOrEqual(30);
+      expect(h).toBeLessThanOrEqual(42);
     }
   });
 
@@ -85,6 +85,52 @@ describe('looks', () => {
     expect(litSegments(1)).toBe(8);
     expect(litSegments(0.5)).toBe(4);
     expect(litSegments(9)).toBe(8);
+  });
+});
+
+describe('playback loudness', () => {
+  const sine = (amp: number): Float32Array => Float32Array.from({ length: 4800 }, (_, i) => amp * Math.sin(i / 8));
+
+  it('raises a quiet raw recording a lot', () => {
+    expect(playbackGain(sine(0.005))).toBeGreaterThan(20);
+    expect(playbackGain(sine(0.02))).toBeGreaterThan(5);
+  });
+
+  it('never raises it so far that the loudest moment clips', () => {
+    for (const amp of [0.001, 0.005, 0.05, 0.3, 0.8]) {
+      const gain = playbackGain(sine(amp));
+      expect(amp * gain, `amp ${amp}`).toBeLessThanOrEqual(0.86);
+    }
+  });
+
+  it('leaves a loud recording alone, and copes with silence and nothing', () => {
+    expect(playbackGain(sine(0.9))).toBe(1);
+    expect(playbackGain(new Float32Array(100))).toBe(1);
+    expect(playbackGain(new Float32Array(0))).toBe(1);
+  });
+
+  it('never goes over 60 times', () => {
+    const hiss = Float32Array.from({ length: 4800 }, (_, i) => (i === 100 ? 0.0003 : 0.00004 * Math.sin(i)));
+    expect(playbackGain(hiss)).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('aurora colours', () => {
+  it('follows the pitch: low notes cool, high notes warm', () => {
+    expect(auroraColours(0.05, 0, 0).a).toBe('#4b9494');
+    expect(auroraColours(0.95, 0, 0).a).toBe('#ffd36a');
+  });
+
+  it('holds still when she is quiet and cycles faster the louder she is', () => {
+    const quiet = new Set([0, 1, 2, 3, 4, 5].map((t) => auroraColours(0.3, 0, t).a));
+    const loud = new Set([0, 0.5, 1, 1.5, 2, 2.5, 3].map((t) => auroraColours(0.3, 1, t).a));
+    expect(quiet.size).toBe(1);
+    expect(loud.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('copes with out-of-range input', () => {
+    expect(auroraColours(-5, 9, 100).a).toMatch(/^#/);
+    expect(auroraColours(Number.NaN, 0, 0).a).toMatch(/^#/);
   });
 });
 
@@ -115,5 +161,16 @@ describe('the Songbook rules', () => {
     expect(stepIndex(2, 1, 5)).toBe(3);
     expect(stepIndex(2, -1, 5)).toBe(1);
     expect(stepIndex(0, 1, 0)).toBe(0);
+  });
+});
+
+describe('mixHex', () => {
+  it('blends colours', () => {
+    expect(mixHex('#000000', '#ffffff', 0)).toBe('#000000');
+    expect(mixHex('#000000', '#ffffff', 1)).toBe('#ffffff');
+    expect(mixHex('#000000', '#ffffff', 0.5)).toBe('#808080');
+    expect(mixHex('#102030', '#102030', 0.7)).toBe('#102030');
+    expect(mixHex('#102030', '#ffffff', Number.NaN)).toBe('#102030');
+    expect(mixHex('#102030', '#ffffff', 9)).toBe('#ffffff');
   });
 });

@@ -104,7 +104,7 @@ export class AudioEngine {
   }
 
   /** Plays a recorded voice with a sparkly echo, and a twinkle at each time in `sparkles` (seconds from the start). */
-  playVoice(buffer: AudioBuffer, sparkles: number[]): VoicePlayback {
+  playVoice(buffer: AudioBuffer, sparkles: number[], gain = 1): VoicePlayback {
     const ctx = this.ctx;
     const master = this.master;
     if (!ctx || !master) return { ended: Promise.resolve(), stop: () => undefined };
@@ -124,8 +124,12 @@ export class AudioEngine {
     soften.frequency.value = 4000;
     const wet = ctx.createGain();
     wet.gain.value = 0.5;
-    source.connect(dry).connect(master);
-    source.connect(delay);
+    // The recording is quiet (the mic is raw), so it is raised to a comfortable level before the dry sound and the echo.
+    const level = ctx.createGain();
+    level.gain.value = gain;
+    source.connect(level);
+    level.connect(dry).connect(master);
+    level.connect(delay);
     delay.connect(soften).connect(feedback).connect(delay);
     soften.connect(wet).connect(master);
     source.start(at);
@@ -142,6 +146,7 @@ export class AudioEngine {
       stop: () => {
         window.clearTimeout(tail);
         for (const s of stops) s.stop();
+        level.disconnect();
         dry.disconnect();
         wet.disconnect();
         finish();

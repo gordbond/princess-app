@@ -1,7 +1,7 @@
 // The Royal Concert. SING opens the mic and records her singing (the voice grows ice crystals and
 // the pitch moves the aurora). When she stops, the mic closes, the song plays back with a sparkly
 // echo and applause, and a heart keeps it in the Songbook. Nothing is stored unless she taps the heart.
-import { crystalHeights, energyWindows, litSegments, METER_SEGMENTS, sparkleTimes } from '../core/concert';
+import { auroraColours, crystalHeights, energyWindows, litSegments, METER_SEGMENTS, mixHex, playbackGain, sparkleTimes } from '../core/concert';
 import { auroraY, makeStars } from '../core/particles';
 import { COLOR, princessFrames } from '../core/art';
 import { STAGE_H, STAGE_W } from '../core/layout';
@@ -24,12 +24,6 @@ const princess = spriteCanvas(princessFrames()[0]);
 const stars = makeStars(30, STAGE_W, 60, 17);
 const MIC_CX = 45;
 const MIC_CY = 81;
-const AURORA = [
-  { a: '#4b9494', b: '#9a6797' }, // low notes: cool
-  { a: '#9a6797', b: '#6ec3f0' }, // middle
-  { a: '#d39a2e', b: '#6ff2d6' }, // high notes: warm
-];
-
 interface Pending {
   blob: Blob;
   mime: string;
@@ -154,8 +148,9 @@ export const mountSing: Mount = (host, app) => {
       return; // a format this device cannot read: stay quiet rather than show an error word
     }
     if (gone) return;
-    const sparkles = sparkleTimes(energyWindows(buffer.getChannelData(0), buffer.sampleRate));
-    const mine = app.audio.playVoice(buffer, sparkles);
+    const samples = buffer.getChannelData(0);
+    const sparkles = sparkleTimes(energyWindows(samples, buffer.sampleRate));
+    const mine = app.audio.playVoice(buffer, sparkles, playbackGain(samples));
     playback = mine;
     play.classList.add('on');
     await mine.ended;
@@ -276,62 +271,98 @@ export const mountSing: Mount = (host, app) => {
   };
   document.addEventListener('visibilitychange', onHide);
 
-  // ---- the picture
+  // ---- the picture: the louder she sings, the more the whole stage lights up
+  interface Note {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    life: number;
+  }
+  const notes: Note[] = [];
+  let phase = 0; // the aurora's own clock: it runs faster when she is loud
+  let spawnClock = 0;
+
+  const drawNote = (g: CanvasRenderingContext2D, n: Note, colour: string): void => {
+    g.globalAlpha = Math.min(1, n.life * 1.5);
+    g.fillStyle = colour;
+    g.fillRect(Math.round(n.x), Math.round(n.y) + 4, 3, 2); // the head
+    g.fillRect(Math.round(n.x) + 2, Math.round(n.y), 1, 5); // the stem
+    g.fillRect(Math.round(n.x) + 2, Math.round(n.y), 3, 1); // the flag
+    g.globalAlpha = 1;
+  };
+
   const drawStage = (g: CanvasRenderingContext2D, t: number): void => {
-    // The dark opening behind the curtains, with the aurora in it.
-    fill(g, '#14143c', 0, 0, STAGE_W, 157);
-    for (const s of stars) fill(g, Math.sin(t * 2 + s.phase) > 0.2 ? COLOR.snow : '#7d7ab8', s.x, s.y, 1, 1);
-    const palette = AURORA[pitch < 0.34 ? 0 : pitch < 0.67 ? 1 : 2] as { a: string; b: string };
-    const lift = Math.round((1 - pitch) * 10);
-    for (let x = 0; x < STAGE_W; x += 2) {
-      const y = auroraY(x, t, 24 + lift, 6) + lift;
-      fill(g, palette.a, x, y, 2, 7);
-      fill(g, palette.b, x, y + 7, 2, 5);
+    const lvl = crystals.level;
+    const colours = auroraColours(pitch, lvl, t);
+    // The dark opening behind the curtains, with the stars: they flash bigger when she is loud.
+    fill(g, mixHex('#14143c', colours.a, lvl * 0.18), 0, 0, STAGE_W, 157);
+    for (const s of stars) {
+      const bright = Math.sin(t * (2 + lvl * 8) + s.phase) > 0.2;
+      fill(g, bright ? COLOR.snow : '#7d7ab8', s.x, s.y, lvl > 0.5 && bright ? 2 : 1, lvl > 0.5 && bright ? 2 : 1);
     }
-    // The spotlight.
-    g.globalAlpha = 0.1;
+    // The aurora: thicker, taller swings and faster as she gets louder, with the colours following her pitch.
+    const lift = Math.round((1 - pitch) * 10);
+    const swing = 6 + lvl * 10;
+    const thickA = Math.round(7 + lvl * 9);
+    const thickB = Math.round(5 + lvl * 7);
+    for (let x = 0; x < STAGE_W; x += 2) {
+      const y = auroraY(x, phase, 24 + lift, swing) + lift;
+      fill(g, colours.a, x, y, 2, thickA);
+      fill(g, colours.b, x, y + thickA, 2, thickB);
+      if (lvl > 0.45) fill(g, mixHex(colours.a, COLOR.snow, 0.4), x, y - 3 - Math.round(lvl * 4), 2, 2);
+    }
+    // The spotlight, brighter and tinted by the colours when she is loud.
+    g.globalAlpha = 0.1 + lvl * 0.22;
+    const beam = mixHex(COLOR.snow, colours.a, 0.45 * lvl);
     for (let y = 0; y < 157; y += 1) {
       const half = 6 + y * 0.11;
-      fill(g, COLOR.snow, Math.round(45 - half), y, Math.round(half * 2), 1);
+      fill(g, beam, Math.round(45 - half), y, Math.round(half * 2), 1);
     }
     g.globalAlpha = 1;
-    // The curtains.
+    // The curtains glow lighter with her voice. Stripes are fixed to the stage so they stay straight.
+    const stripeA = mixHex('#7054c4', COLOR.snow, lvl * 0.3);
+    const stripeB = mixHex('#5a40a8', COLOR.snow, lvl * 0.3);
     for (let y = 0; y < 157; y += 1) {
       const hw = curtainHalfWidth(y);
       const left = Math.floor(45 - hw);
       const right = Math.ceil(45 + hw);
-      // Stripes are fixed to the stage, not to the curtain's edge, so they stay straight and up-and-down.
-      for (let x = 0; x < left; x += 1) fill(g, Math.floor(x / 4) % 2 === 0 ? '#7054c4' : '#5a40a8', x, y, 1, 1);
-      for (let x = right; x < STAGE_W; x += 1) fill(g, Math.floor(x / 4) % 2 === 0 ? '#7054c4' : '#5a40a8', x, y, 1, 1);
+      for (let x = 0; x < left; x += 1) fill(g, Math.floor(x / 4) % 2 === 0 ? stripeA : stripeB, x, y, 1, 1);
+      for (let x = right; x < STAGE_W; x += 1) fill(g, Math.floor(x / 4) % 2 === 0 ? stripeA : stripeB, x, y, 1, 1);
     }
     // The wooden stage.
     for (let x = 0, i = 0; x < STAGE_W; x += 8, i += 1) fill(g, i % 2 === 0 ? '#d39a2e' : '#b98529', x, 157, 8, STAGE_H - 157);
-    // Ice crystals at both ends of the stage: they grow with her voice.
-    const heights = crystalHeights(crystals.level, t, 6);
+    // Ice crystals at both ends: they shoot up with her voice, and their tips take on the aurora's colours.
+    const heights = crystalHeights(lvl, t, 6);
     for (const baseX of [2, 66]) {
       heights.forEach((h, i) => {
         const x = baseX + i * 4;
         for (let r = 0; r < h; r += 1) {
           const wide = r < h * 0.5 ? 3 : r < h * 0.8 ? 2 : 1;
-          fill(g, r % 5 === 0 ? COLOR.snow : COLOR.ice, x + (3 - wide) / 2, 157 - 1 - r, wide, 1);
+          const tip = lvl > 0.35 && r > h * 0.6;
+          fill(g, tip ? colours.a : r % 5 === 0 ? COLOR.snow : COLOR.ice, x + (3 - wide) / 2, 157 - 1 - r, wide, 1);
         }
+        if (lvl > 0.5) fill(g, COLOR.snow, x + 1, 157 - h - 1, 1, 1); // a glint on the tip
       });
     }
     blit(g, princess, 5, 164);
     snow.draw(g, '#d9e6ff');
-    // The dashed ring round the mic button. It spins while she sings.
-    const spin = mode === 'recording' ? t * 1.2 : 0;
-    g.fillStyle = COLOR.pink;
-    for (let i = 0; i < 24; i += 1) {
+    // Musical notes float up from the mic in the aurora's colours.
+    for (const n of notes) drawNote(g, n, Math.round(n.x) % 2 === 0 ? colours.a : colours.b);
+    // The dashed ring round the mic button: it spins faster and opens wider the louder she is.
+    const spin = mode === 'recording' ? t * (1.2 + lvl * 5) : 0;
+    const radius = 21.5 + lvl * 5;
+    g.fillStyle = lvl > 0.5 ? colours.a : COLOR.pink;
+    for (let i = 0; i < 24; i += 2) {
       const a = spin + (i / 24) * Math.PI * 2;
-      if (i % 2 === 0) g.fillRect(Math.round(MIC_CX + Math.cos(a) * 21.5) - 1, Math.round(MIC_CY + Math.sin(a) * 21.5) - 1, 2, 2);
+      g.fillRect(Math.round(MIC_CX + Math.cos(a) * radius) - 1, Math.round(MIC_CY + Math.sin(a) * radius) - 1, 2, 2);
     }
     // The level meter: 8 segments, filling from the bottom.
-    const lit = litSegments(crystals.level);
-    const colours = [COLOR.mint, COLOR.mint, COLOR.ice, COLOR.ice, COLOR.pink, COLOR.pink, COLOR.gold, COLOR.gold];
+    const lit = litSegments(lvl);
+    const meter = [COLOR.mint, COLOR.mint, COLOR.ice, COLOR.ice, COLOR.pink, COLOR.pink, COLOR.gold, COLOR.gold];
     for (let i = 0; i < METER_SEGMENTS; i += 1) {
       const fromBottom = METER_SEGMENTS - 1 - i;
-      fill(g, fromBottom < lit ? (colours[fromBottom] as string) : '#8a74d0', 76, 35 + i * 4, 7, 3);
+      fill(g, fromBottom < lit ? (meter[fromBottom] as string) : '#8a74d0', 76, 35 + i * 4, 7, 3);
     }
   };
 
@@ -346,14 +377,28 @@ export const mountSing: Mount = (host, app) => {
       frame += 1;
       if (frame % 3 === 0) {
         const hz = estimatePitch(pitchBuf, recording.sampleRate);
-        if (hz > 0) pitch += (pitchPosition(hz) - pitch) * 0.35;
+        if (hz > 0) pitch += (pitchPosition(hz) - pitch) * 0.45;
       }
       if (performance.now() - startedAt >= MAX_SONG_MS) void stopRecording();
     } else {
       pitch += (0.5 - pitch) * Math.min(1, dt * 1.5);
     }
     crystals.update(target, dt);
-    drawStage(stage.g, t);
+    phase += dt * (1 + crystals.level * 3);
+    // Notes: more of them, and faster, the louder she sings.
+    spawnClock += dt * crystals.level * 14;
+    while (spawnClock >= 1 && notes.length < 18) {
+      spawnClock -= 1;
+      notes.push({ x: MIC_CX - 16 + Math.random() * 32, y: MIC_CY - 14, vx: (Math.random() - 0.5) * 14, vy: -(16 + Math.random() * 18), life: 1.4 });
+    }
+    spawnClock = Math.min(spawnClock, 1);
+    for (const n of notes) {
+      n.x += n.vx * dt;
+      n.y += n.vy * dt;
+      n.life -= dt;
+    }
+    for (let i = notes.length - 1; i >= 0; i -= 1) if ((notes[i] as Note).life <= 0) notes.splice(i, 1);
+    drawStage(stage.g, phase);
   });
 
   return {
