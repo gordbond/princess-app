@@ -20,3 +20,10 @@ describe('no speech anywhere (the toy has no spoken words)', () => {
     }
   });
 });
+
+describe('the ringer switch is respected', () => {
+  it('the sound player never plays a media element to get around the silent switch', () => {
+    const text = readFileSync(join(__dirname, '..', 'src', 'platform', 'audio.ts'), 'utf8').replace(/\/\/.*$/gm, '');
+    expect(text).not.toMatch(/new Audio\(|createObjectURL|HTMLAudioElement|silentWav|'playback'/);
+  });
+});

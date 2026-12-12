@@ -1,13 +1,12 @@
 // The sound player: sound effects and looping music by key, all made in code.
-// iOS rules this handles: audio starts only after a tap, the ringer switch mutes
-// Web Audio unless a silent media element is playing (measured in M0), and a phone
-// call or lock can suspend the context, so it is woken on the next tap.
-import { silentWav } from '../core/measure.ts';
+// iOS rules this handles: audio starts only after a tap, and a phone call or lock can
+// suspend the context, so it is woken on the next tap. The ringer switch is respected on
+// purpose (D-31): on silent, the toy is silent, and the switch is a parent's instant mute.
 import { MUSIC, type MusicKey } from '../core/music.ts';
 import { SFX, type SfxKey } from '../core/sfx.ts';
 import { scheduleVoices, type Stoppable } from './synth.ts';
 
-type SessionType = 'auto' | 'playback' | 'play-and-record';
+type SessionType = 'auto' | 'play-and-record';
 interface SessionNavigator extends Navigator {
   audioSession?: { type: string };
 }
@@ -23,7 +22,6 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private musicBus: GainNode | null = null;
-  private media: HTMLAudioElement | null = null;
   private volume = 0.8;
   private musicOn = true;
   /** The song that should be playing, even if it can't start yet (before the first tap, or music is off). */
@@ -53,7 +51,7 @@ export class AudioEngine {
     }
   }
 
-  /** Must run straight from a tap. Creates the audio, wakes it, and starts the silent media channel. */
+  /** Must run straight from a tap. Creates the audio and wakes it. */
   unlock(): void {
     if (!this.ctx) {
       const ctx = new AudioContext();
@@ -72,21 +70,15 @@ export class AudioEngine {
     if (this.wanted && !this.playing) this.playMusic(this.wanted);
   }
 
-  /** Called on every tap: wakes the context and the silent media channel if iOS put them to sleep. */
+  /** Called on every tap: wakes the context if iOS put it to sleep. */
   ensureRunning(): void {
-    if (!this.ctx) return;
-    this.setSession('playback');
-    if (this.ctx.state !== 'running') void this.ctx.resume();
-    if (!this.media) {
-      const url = URL.createObjectURL(new Blob([silentWav(1) as BlobPart], { type: 'audio/wav' }));
-      const media = new Audio(url);
-      media.loop = true;
-      this.media = media;
-    }
-    if (this.media.paused) this.media.play().catch(() => undefined);
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
   }
 
-  /** The mic modules switch to 'play-and-record' while the mic is open, then back. Page-wide on iOS 16.4+, absent before. */
+  /**
+   * The mic modules switch to 'play-and-record' while the mic is open, then back to 'auto' (which follows the
+   * ringer switch). While the mic is open iOS plays sound whatever the switch says. Page-wide on iOS 16.4+, absent before.
+   */
   setSession(type: SessionType): void {
     const nav = navigator as SessionNavigator;
     if (nav.audioSession && nav.audioSession.type !== type) nav.audioSession.type = type;
@@ -128,14 +120,12 @@ export class AudioEngine {
   }
 
   /**
-   * Silences everything the moment the app is hidden (Home, lock, another app). The silent media loop that
-   * keeps sound working with the ringer off also tells iOS that audio is playing, so without this the music
-   * would carry on, and the notes already scheduled for the rest of the loop would still sound. The song that
+   * Silences everything the moment the app is hidden (Home, lock, another app). The notes of a song are
+   * scheduled up to about 23 seconds ahead, so they have to be cut, not just left to run out. The song that
    * was playing is remembered, and comes back on the next tap.
    */
   pause(): void {
     this.cutMusic(true);
-    this.media?.pause();
     this.setSession('auto');
     if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
   }

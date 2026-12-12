@@ -20,7 +20,7 @@ export class MicError extends Error {
 /**
  * Opens the mic. It must be called straight from a tap (iOS shows its permission
  * pop-up then). The audio session switches to play-and-record while the mic is open,
- * and back to playback when it closes (without that, iOS refuses to open the mic).
+ * and back to auto (which follows the ringer switch) when it closes (without that, iOS refuses to open the mic).
  */
 export async function openLevelMeter(engine: AudioEngine): Promise<LevelMeter> {
   const ctx = engine.context;
@@ -30,7 +30,7 @@ export async function openLevelMeter(engine: AudioEngine): Promise<LevelMeter> {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
   } catch (err) {
-    engine.setSession('playback');
+    engine.setSession('auto');
     throw new MicError(err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'unavailable');
   }
   const source = ctx.createMediaStreamSource(stream);
@@ -46,7 +46,7 @@ export async function openLevelMeter(engine: AudioEngine): Promise<LevelMeter> {
     close() {
       source.disconnect();
       stream.getTracks().forEach((t) => t.stop());
-      engine.setSession('playback');
+      engine.setSession('auto');
     },
   };
 }
