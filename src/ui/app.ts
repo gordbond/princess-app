@@ -4,6 +4,7 @@ import { checkForUpdate } from '../capability/swState';
 import { loadSettings, saveSettings } from '../platform/store';
 import { watchForUpdate } from '../platform/update';
 import { mountActivity } from './activity';
+import { mountDance } from './dance';
 import { mountCheck, mountGrownup } from './grownup';
 import { mountHall } from './hall';
 import { mountSing } from './sing';
@@ -14,7 +15,7 @@ import type { App, Mount, Screen, ScreenId } from './screens';
 const MOUNTS: Record<ScreenId, Mount> = {
   title: mountTitle,
   hall: mountHall,
-  dance: mountActivity('dance'),
+  dance: mountDance,
   sing: mountSing,
   snow: mountSnow,
   snap: mountActivity('snap'),

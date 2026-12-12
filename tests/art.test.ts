@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archInset, castle, COLOR, ICON_NAMES, icon, princessFrames } from '../src/core/art';
+import { archInset, castle, COLOR, dancerFrames, ICON_NAMES, icon, princessFrames } from '../src/core/art';
 import { Grid, parseSprite } from '../src/core/sprites';
 
 describe('parseSprite', () => {
@@ -32,7 +32,7 @@ describe('the artwork', () => {
   });
 
   it('has every icon, each with something drawn', () => {
-    expect(ICON_NAMES.sort()).toEqual(['back', 'camera', 'flake', 'grownup', 'heart', 'lock', 'mic', 'note', 'play', 'shake', 'wind']);
+    expect(ICON_NAMES.sort()).toEqual(['back', 'camera', 'flake', 'flakesm', 'grownup', 'heart', 'lock', 'mic', 'note', 'play', 'shake', 'wind']);
     for (const name of ICON_NAMES) {
       const s = icon(name, '#ffffff', '#000000');
       expect(s.cells.some((c) => c !== null), name).toBe(true);
@@ -51,5 +51,15 @@ describe('the artwork', () => {
     expect(archInset(0, 38)).toBeGreaterThan(archInset(8, 38));
     expect(archInset(40, 38)).toBe(0);
     expect(archInset(0, 4)).toBeLessThan(2);
+  });
+});
+
+describe('the dancer', () => {
+  it('has two poses of the same size, drawn in one colour', () => {
+    const [a, b] = dancerFrames('#112233');
+    expect([a.w, a.h]).toEqual([14, 19]);
+    expect([b.w, b.h]).toEqual([14, 19]);
+    expect(a.cells).not.toEqual(b.cells);
+    expect(new Set([...a.cells, ...b.cells].filter((c) => c !== null))).toEqual(new Set(['#112233']));
   });
 });

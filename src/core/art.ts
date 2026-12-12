@@ -76,6 +76,56 @@ export function princessFrames(): [Sprite, Sprite] {
   return [down, parseSprite(wave.rows(), PRINCESS_PALETTE)];
 }
 
+const DANCER_ROWS_A = [
+  '.....DDDD.....',
+  '....DDDDDD....',
+  '....DDDDDD....',
+  '....DDDDDD....',
+  '.....DDDD.....',
+  '......DD......',
+  'D...DDDDDD...D',
+  'DD.DDDDDDDD.DD',
+  '.DDDDDDDDDDDD.',
+  '..DDDDDDDDDD..',
+  '.....DDDD.....',
+  '....DDDDDD....',
+  '...DDDDDDDD...',
+  '..DDDDDDDDDD..',
+  '.DDDDDDDDDDDD.',
+  'DDDDDDDDDDDDDD',
+  '....DD....DD..',
+  '....DD....DD..',
+  '...DDD....DDD.',
+];
+
+const DANCER_ROWS_B = [
+  '.....DDDD.....',
+  '....DDDDDD....',
+  '....DDDDDD....',
+  '....DDDDDD....',
+  '.....DDDD.....',
+  '......DD......',
+  '....DDDDDD....',
+  'D..DDDDDDDD..D',
+  'DDDDDDDDDDDDDD',
+  '.DDDDDDDDDDDD.',
+  '.....DDDD.....',
+  '....DDDDDD....',
+  '...DDDDDDDD...',
+  '..DDDDDDDDDD..',
+  '.DDDDDDDDDDDD.',
+  'DDDDDDDDDDDDDD',
+  '...DD......DD.',
+  '...DD......DD.',
+  '..DDD......DDD',
+];
+
+/** A dark dancing silhouette in two poses: arms up, and arms out. It stands in for her on screen, so the camera picture is never shown. */
+export function dancerFrames(colour: string = '#3b2d6b'): [Sprite, Sprite] {
+  const palette = { D: colour };
+  return [parseSprite(DANCER_ROWS_A, palette), parseSprite(DANCER_ROWS_B, palette)];
+}
+
 const ICON_PALETTE = (main: string, accent: string): Record<string, string> => ({ X: main, x: accent });
 
 const ICON_ROWS = {
@@ -118,6 +168,17 @@ const ICON_ROWS = {
     '..X...X...X..',
     '......X......',
     '......X......',
+  ],
+  flakesm: [
+    '....X....',
+    '.X..X..X.',
+    '..X.X.X..',
+    '...XXX...',
+    'XXXXxXXXX',
+    '...XXX...',
+    '..X.X.X..',
+    '.X..X..X.',
+    '....X....',
   ],
   camera: [
     '....XXXXX.....',

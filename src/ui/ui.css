@@ -309,3 +309,49 @@ canvas.sprite {
     filter: brightness(1.25);
   }
 }
+
+/* Freeze Dance */
+.dance-word,
+.freeze-word,
+.yay-word {
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dance-word {
+  color: #ff9fd0;
+  text-shadow: calc(var(--k) * 1) calc(var(--k) * 1) 0 #7054c4;
+}
+
+.freeze-word {
+  color: #f4f8ff;
+  text-shadow:
+    calc(var(--k) * 1) calc(var(--k) * 1) 0 #6ec3f0,
+    calc(var(--k) * 2) calc(var(--k) * 2) 0 #7054c4;
+}
+
+.yay-word {
+  color: #f4f8ff;
+  text-shadow:
+    calc(var(--k) * 1) calc(var(--k) * 1) 0 #ff9fd0,
+    calc(var(--k) * 2) calc(var(--k) * 2) 0 #7054c4;
+}
+
+.dance-word[hidden],
+.freeze-word[hidden],
+.yay-word[hidden],
+.go[hidden],
+.cam-sign[hidden] {
+  display: none;
+}
+
+.cam-sign {
+  pointer-events: none;
+}
+
+.cam-sign .rec {
+  display: block;
+  top: calc(var(--k) * -3);
+  right: calc(var(--k) * -3);
+}
