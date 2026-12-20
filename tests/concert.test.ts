@@ -96,10 +96,10 @@ describe('playback loudness', () => {
     expect(playbackGain(sine(0.02))).toBeGreaterThan(5);
   });
 
-  it('never raises it so far that the loudest moment clips', () => {
+  it('never raises it so far that the limiter could not catch the loudest moment', () => {
     for (const amp of [0.001, 0.005, 0.05, 0.3, 0.8]) {
       const gain = playbackGain(sine(amp));
-      expect(amp * gain, `amp ${amp}`).toBeLessThanOrEqual(0.86);
+      expect(amp * gain, `amp ${amp}`).toBeLessThanOrEqual(2.51);
     }
   });
 
@@ -109,9 +109,9 @@ describe('playback loudness', () => {
     expect(playbackGain(new Float32Array(0))).toBe(1);
   });
 
-  it('never goes over 60 times', () => {
+  it('never goes over 100 times', () => {
     const hiss = Float32Array.from({ length: 4800 }, (_, i) => (i === 100 ? 0.0003 : 0.00004 * Math.sin(i)));
-    expect(playbackGain(hiss)).toBeLessThanOrEqual(60);
+    expect(playbackGain(hiss)).toBeLessThanOrEqual(100);
   });
 });
 

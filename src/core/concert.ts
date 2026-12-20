@@ -44,7 +44,8 @@ export function crystalHeights(level: number, t: number, count: number): number[
 /**
  * How much to raise a recording so it plays at a comfortable loudness. The mic is recorded raw (its
  * automatic gain is off so the voice can be measured), which is very quiet, so playback levels it:
- * towards a steady loudness, but never so far that the loudest moment would clip, and never above 60 times.
+ * towards a steady loudness (louder than a peak-safe level, so the player runs it through a limiter), never
+ * so far that the loudest moment would be more than 2.5 times full scale, and never above 100 times.
  */
 export function playbackGain(samples: Float32Array): number {
   let peak = 0;
@@ -56,7 +57,7 @@ export function playbackGain(samples: Float32Array): number {
   }
   const rms = samples.length > 0 ? Math.sqrt(sum / samples.length) : 0;
   if (peak < 1e-4 || rms < 1e-5) return 1;
-  return Math.min(60, Math.max(1, Math.min(0.85 / peak, 0.2 / rms)));
+  return Math.min(100, Math.max(1, Math.min(2.5 / peak, 0.3 / rms)));
 }
 
 export interface AuroraColours {

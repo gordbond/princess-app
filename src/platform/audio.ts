@@ -127,9 +127,16 @@ export class AudioEngine {
     // The recording is quiet (the mic is raw), so it is raised to a comfortable level before the dry sound and the echo.
     const level = ctx.createGain();
     level.gain.value = gain;
-    source.connect(level);
-    level.connect(dry).connect(master);
-    level.connect(delay);
+    // A limiter after the gain lets the recording be much louder without harsh clipping on the loud moments.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.2;
+    source.connect(level).connect(limiter);
+    limiter.connect(dry).connect(master);
+    limiter.connect(delay);
     delay.connect(soften).connect(feedback).connect(delay);
     soften.connect(wet).connect(master);
     source.start(at);
