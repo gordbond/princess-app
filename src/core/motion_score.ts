@@ -1,5 +1,5 @@
 // How much she is moving, from a camera that is only used for this: no faces, no AI, and the
-// picture is never shown or kept. Each frame is shrunk to a small grid of brightness values, and two
+// picture is never kept. Each frame is shrunk to a small grid of brightness values, and two
 // frames are compared. All the starting numbers below are first guesses to be tuned on the real device.
 
 export const GRID_W = 32;

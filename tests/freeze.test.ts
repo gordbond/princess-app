@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DANCE_MAX_S, DANCE_MIN_S, FreezeRound, GRACE_S, HOLD_S, iceDepths, MAX_FLAKES, REWARD_S } from '../src/core/freeze';
 import { diffFrames, GRID_H, GRID_W, lumaFromRgba, MotionMeter, motionSpots, MOVING_ABOVE, STILL_BELOW, stillnessFromLevel } from '../src/core/motion_score';
 import { mulberry32 } from '../src/core/particles';
+import { coverCrop, posterise, VIEW_H, VIEW_W } from '../src/core/picture';
 
 const N = GRID_W * GRID_H;
 const noise = (rand: () => number, amp: number): number => (rand() - 0.5) * 2 * amp;
@@ -192,5 +193,24 @@ describe('iceDepths', () => {
     expect(Math.max(...full)).toBeLessThanOrEqual(12);
     expect(new Set(full).size).toBeGreaterThan(3);
     expect(iceDepths(40, 1, 3)).toEqual(full);
+  });
+});
+
+describe('the on-screen picture', () => {
+  it('crops a wide video to the middle, and a tall one to the middle', () => {
+    const wide = coverCrop(320, 240, VIEW_W, VIEW_H);
+    expect(wide.sh).toBe(240);
+    expect(wide.sw / wide.sh).toBeCloseTo(VIEW_W / VIEW_H, 5);
+    expect(wide.sx).toBeCloseTo((320 - wide.sw) / 2, 5);
+    const tall = coverCrop(240, 640, VIEW_W, VIEW_H);
+    expect(tall.sw).toBe(240);
+    expect(tall.sh / tall.sw).toBeCloseTo(VIEW_H / VIEW_W, 5);
+    expect(tall.sy).toBeCloseTo((640 - tall.sh) / 2, 5);
+  });
+
+  it('squashes colours to a few steps and leaves alpha alone', () => {
+    const px = new Uint8ClampedArray([0, 100, 255, 200, 130, 128, 127, 9]);
+    posterise(px, 5);
+    expect([...px]).toEqual([0, 128, 255, 200, 128, 128, 128, 9]);
   });
 });

@@ -1,6 +1,7 @@
-// The front (selfie) camera, used only to measure movement. Its picture is never shown, stored or sent:
-// each frame is shrunk to a small grid of brightness values and the picture itself is thrown away.
+// The front (selfie) camera. Each frame is shrunk to a small grid of brightness values to measure movement,
+// and to a chunky picture to show her on screen. Nothing is stored or sent: frames only live in memory.
 import { GRID_H, GRID_W, lumaFromRgba } from '../core/motion_score';
+import { coverCrop, posterise, VIEW_H, VIEW_W } from '../core/picture';
 
 export type CameraFailure = 'denied' | 'unavailable';
 
@@ -13,6 +14,8 @@ export class CameraError extends Error {
 export interface Camera {
   /** The latest frame as a small grid of brightness values, mirrored like a mirror, or null if there is no picture yet. */
   grab(): Uint8Array | null;
+  /** The latest frame as a small, mirrored, posterised picture (VIEW_W x VIEW_H) to draw on screen, or null if there is no picture yet. */
+  picture(): HTMLCanvasElement | null;
   /** Switches the camera off. */
   close(): void;
 }
@@ -26,7 +29,7 @@ export async function openFrontCamera(host: HTMLElement): Promise<Camera> {
   } catch (err) {
     throw new CameraError(err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'unavailable');
   }
-  // The video element is only a source for the frames: it is invisible and never shown.
+  // The video element is only a source for the frames: it is invisible, and she sees the small canvas picture instead.
   const video = document.createElement('video');
   video.muted = true;
   video.setAttribute('playsinline', '');
@@ -39,7 +42,24 @@ export async function openFrontCamera(host: HTMLElement): Promise<Camera> {
   canvas.width = GRID_W;
   canvas.height = GRID_H;
   const g = canvas.getContext('2d', { willReadFrequently: true });
+  const view = document.createElement('canvas');
+  view.width = VIEW_W;
+  view.height = VIEW_H;
+  const vg = view.getContext('2d', { willReadFrequently: true });
   return {
+    picture() {
+      if (!vg || video.readyState < 2 || video.videoWidth === 0) return null;
+      const c = coverCrop(video.videoWidth, video.videoHeight, VIEW_W, VIEW_H);
+      vg.save();
+      vg.translate(VIEW_W, 0);
+      vg.scale(-1, 1);
+      vg.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, VIEW_W, VIEW_H);
+      vg.restore();
+      const image = vg.getImageData(0, 0, VIEW_W, VIEW_H);
+      posterise(image.data, 5);
+      vg.putImageData(image, 0, 0);
+      return view;
+    },
     grab() {
       if (!g || video.readyState < 2 || video.videoWidth === 0) return null;
       g.save();

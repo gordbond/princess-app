@@ -120,7 +120,7 @@ const DANCER_ROWS_B = [
   '..DDD......DDD',
 ];
 
-/** A dark dancing silhouette in two poses: arms up, and arms out. It stands in for her on screen, so the camera picture is never shown. */
+/** A dark dancing silhouette in two poses: arms up, and arms out. It stands in for her on screen only when there is no camera picture. */
 export function dancerFrames(colour: string = '#3b2d6b'): [Sprite, Sprite] {
   const palette = { D: colour };
   return [parseSprite(DANCER_ROWS_A, palette), parseSprite(DANCER_ROWS_B, palette)];

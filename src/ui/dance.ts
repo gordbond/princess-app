@@ -1,5 +1,5 @@
-// Freeze Dance. She dances to the music and the camera notices how much she moves (the camera picture is
-// never shown): snow and sparkles burst where she moves. The music stops with an icy chime and FREEZE!
+// Freeze Dance. She dances to the music and sees herself on screen in chunky 8-bit pixels (the live front
+// camera, never stored or sent) with snow and sparkles bursting where she moves. The music stops with an icy chime and FREEZE!
 // appears; ice fills in around the screen while she holds still, and she earns 1 to 5 snowflakes.
 import { COLOR, dancerFrames, princessFrames } from '../core/art';
 import { DANCE_LOOPS } from '../core/music';
@@ -7,6 +7,7 @@ import { MAX_FLAKES, FreezeRound, iceDepths, type RoundEvent } from '../core/fre
 import { STAGE_H, STAGE_W } from '../core/layout';
 import { diffFrames, GRID_H, GRID_W, MotionMeter, motionSpots } from '../core/motion_score';
 import { mixHex } from '../core/concert';
+import { VIEW_H, VIEW_W } from '../core/picture';
 import { mulberry32 } from '../core/particles';
 import { CameraError, openFrontCamera, type Camera } from '../platform/camera';
 import { createAskBubble } from './ask';
@@ -287,7 +288,11 @@ export const mountDance: Mount = (host, app) => {
     // ---- the picture
     const g = stage.g;
     const phase = started ? round.phase : 'dance';
-    drawRoom(g);
+    // She sees herself in the camera, in chunky pixels; the room and silhouette are only for when there is no picture.
+    const picture = camera?.picture() ?? null;
+    if (picture) {
+      g.drawImage(picture, 0, 0, VIEW_W * 2, VIEW_H * 2);
+    } else drawRoom(g);
     // Frozen rooms go blue-grey.
     const ice = started ? round.iceFill : 0;
     if (phase !== 'dance' || ice > 0) {
@@ -304,13 +309,13 @@ export const mountDance: Mount = (host, app) => {
         fill(g, SPARKLE_COLOURS[(i + 1) % 5] as string, Math.round(x) + 2, Math.round(y), 1, 5);
       }
     }
-    // The dancer: a dark silhouette that bounces more the more she moves, and stands still in the freeze.
+    // With no picture, a dark silhouette stands in for her: it bounces more the more she moves, and stands still in the freeze.
     const moving = started && phase === 'dance' ? Math.min(1, lastLevel * 6) : 0;
     const bounce = Math.round(Math.abs(Math.sin(t * 7)) * moving * 6);
     const pose = phase === 'reward' ? Math.floor(t * 4) % 2 : moving > 0.08 ? Math.floor(t * 4) % 2 : 0;
     const frozen = phase === 'freeze' ? ice : 0;
-    blit(g, dancer[pose] as HTMLCanvasElement, 31, 88 - bounce, 2);
-    if (frozen > 0) {
+    if (!picture) blit(g, dancer[pose] as HTMLCanvasElement, 31, 88 - bounce, 2);
+    if (!picture && frozen > 0) {
       g.globalAlpha = 0.45 * frozen;
       fill(g, COLOR.snow, 28, 86, 34, 44);
       g.globalAlpha = 1;
