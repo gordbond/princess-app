@@ -3,11 +3,11 @@ import { AudioEngine } from '../platform/audio';
 import { checkForUpdate } from '../capability/swState';
 import { loadSettings, saveSettings } from '../platform/store';
 import { watchForUpdate } from '../platform/update';
-import { mountActivity } from './activity';
 import { mountDance } from './dance';
 import { mountCheck, mountGrownup } from './grownup';
 import { mountHall } from './hall';
 import { mountSing } from './sing';
+import { mountSnap } from './snap';
 import { mountSnow } from './snow';
 import { mountTitle } from './title';
 import type { App, Mount, Screen, ScreenId } from './screens';
@@ -18,7 +18,7 @@ const MOUNTS: Record<ScreenId, Mount> = {
   dance: mountDance,
   sing: mountSing,
   snow: mountSnow,
-  snap: mountActivity('snap'),
+  snap: mountSnap,
   grownup: mountGrownup,
   check: mountCheck,
 };

@@ -3,6 +3,8 @@
 import { GRID_H, GRID_W, lumaFromRgba } from '../core/motion_score';
 import { coverCrop, posterise, VIEW_H, VIEW_W } from '../core/picture';
 
+export type Facing = 'user' | 'environment';
+
 export type CameraFailure = 'denied' | 'unavailable';
 
 export class CameraError extends Error {
@@ -16,16 +18,23 @@ export interface Camera {
   grab(): Uint8Array | null;
   /** The latest frame as a small, mirrored, posterised picture (VIEW_W x VIEW_H) to draw on screen, or null if there is no picture yet. */
   picture(): HTMLCanvasElement | null;
+  /** The latest frame at the same size, in its true colours (not posterised), for working out the hearts. */
+  frame(): ImageData | null;
   /** Switches the camera off. */
   close(): void;
 }
 
 /** Must be called straight from a tap (iOS shows its permission pop-up then). `host` holds the hidden video element. */
-export async function openFrontCamera(host: HTMLElement): Promise<Camera> {
+export function openFrontCamera(host: HTMLElement): Promise<Camera> {
+  return openCamera(host, 'user');
+}
+
+/** The front camera is a mirror (so her picture is flipped to match); the back camera is shown as it is. */
+export async function openCamera(host: HTMLElement, facing: Facing): Promise<Camera> {
   if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('unavailable');
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' }, width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
   } catch (err) {
     throw new CameraError(err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'unavailable');
   }
@@ -46,16 +55,25 @@ export async function openFrontCamera(host: HTMLElement): Promise<Camera> {
   view.width = VIEW_W;
   view.height = VIEW_H;
   const vg = view.getContext('2d', { willReadFrequently: true });
-  return {
-    picture() {
-      if (!vg || video.readyState < 2 || video.videoWidth === 0) return null;
-      const c = coverCrop(video.videoWidth, video.videoHeight, VIEW_W, VIEW_H);
-      vg.save();
+  const mirror = facing === 'user';
+  /** Draws the latest video frame, cropped to the picture's shape, and reads it back. */
+  const read = (): ImageData | null => {
+    if (!vg || video.readyState < 2 || video.videoWidth === 0) return null;
+    const c = coverCrop(video.videoWidth, video.videoHeight, VIEW_W, VIEW_H);
+    vg.save();
+    if (mirror) {
       vg.translate(VIEW_W, 0);
       vg.scale(-1, 1);
-      vg.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, VIEW_W, VIEW_H);
-      vg.restore();
-      const image = vg.getImageData(0, 0, VIEW_W, VIEW_H);
+    }
+    vg.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, VIEW_W, VIEW_H);
+    vg.restore();
+    return vg.getImageData(0, 0, VIEW_W, VIEW_H);
+  };
+  return {
+    frame: read,
+    picture() {
+      const image = read();
+      if (!vg || !image) return null;
       posterise(image.data, 5);
       vg.putImageData(image, 0, 0);
       return view;

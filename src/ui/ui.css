@@ -168,11 +168,6 @@ canvas.sprite {
   margin: auto;
 }
 
-.activity-word {
-  text-align: center;
-  white-space: nowrap;
-}
-
 .fatal {
   margin: 24px;
   color: #f4f8ff;
@@ -340,6 +335,11 @@ canvas.sprite {
 
 .dance-word[hidden],
 .freeze-word[hidden],
+.snap-hint[hidden],
+.shutter[hidden],
+.flip-btn[hidden],
+.again-btn[hidden],
+.home-btn[hidden],
 .yay-word[hidden],
 .go[hidden],
 .cam-sign[hidden] {
@@ -354,4 +354,50 @@ canvas.sprite {
   display: block;
   top: calc(var(--k) * -3);
   right: calc(var(--k) * -3);
+}
+
+/* Picture Post */
+.shutter {
+  background: transparent !important;
+  padding: 0;
+}
+
+.shutter:active {
+  filter: brightness(0.85);
+}
+
+.flip-btn,
+.again-btn,
+.home-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--k) * 2);
+  --n: calc(var(--k) * 2);
+  clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n));
+}
+
+.flip-btn {
+  background: #7054c4 !important;
+}
+
+.again-btn {
+  background: #6ff2d6 !important;
+  color: #181540;
+}
+
+.home-btn {
+  background: #ffd36a !important;
+  color: #181540;
+}
+
+.snap-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--k) * 3);
+  background: #e8ebf5;
+  color: #7054c4;
+  pointer-events: none;
 }
